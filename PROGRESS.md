@@ -8,7 +8,7 @@ Database: local PostgreSQL, database `flight_manager`, port 5432 (you create it;
 
 ## Session 1: Initialization and CI (PARTIAL)
 Date: 2026-12-24
-Built: `api/` project (Spring Boot 4.2.0, Java 17, Maven), `web/` scaffold placeholder
+Built: `api/` project (Spring Boot 4.2.0, Java 17, Maven), `web/` (Vite + react-ts scaffolded; react-router, @tanstack/react-query, react-hook-form installed)
   - `api/pom.xml` — web, data-jpa, validation, security, oauth2-resource-server (JWT), flyway, postgresql,
     springdoc-openapi, jjwt, test starters + Testcontainers (PostgreSQL)
   - `api/src/main/java/com/hiroki/flight_manager/FlightManagerApplication.java`
