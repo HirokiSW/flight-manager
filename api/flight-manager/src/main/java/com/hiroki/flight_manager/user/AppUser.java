@@ -60,4 +60,8 @@ public class AppUser {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void promoteToAdmin() {
+        this.accountRole = AccountRole.ADMIN;
+    }
 }

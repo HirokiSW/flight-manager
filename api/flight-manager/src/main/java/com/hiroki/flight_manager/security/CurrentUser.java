@@ -1,0 +1,28 @@
+package com.hiroki.flight_manager.security;
+
+import com.hiroki.flight_manager.security.dto.AppUserPrincipal;
+import java.util.UUID;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+@Component
+public class CurrentUser {
+
+    public AppUserPrincipal require() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AppUserPrincipal principal) {
+            return principal;
+        }
+        throw new AuthenticationCredentialsNotFoundException("Authentication is required");
+    }
+
+    public UUID id() {
+        return require().id();
+    }
+
+    public boolean isAdmin() {
+        return require().isAdmin();
+    }
+}
