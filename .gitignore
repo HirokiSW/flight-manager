@@ -1,3 +1,7 @@
+# local planning docs (never committed)
+docs/
+/PROGRESS.md
+
 # secrets and environment
 .env
 .env.*

@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: api
+        working-directory: api/flight-manager
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
@@ -33,4 +33,4 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: surefire-reports
-          path: api/target/surefire-reports
+          path: api/flight-manager/target/surefire-reports
