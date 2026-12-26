@@ -74,6 +74,19 @@ class AuthApiTests {
     }
 
     @Test
+    void eightCharacterPasswordIsAccepted() throws Exception {
+        register("boundary@test.example.com", "abcdefgh");
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"boundary@test.example.com","password":"abcdefgh"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
     void duplicateEmailReturns409EvenWithDifferentCaseAndWhitespace() throws Exception {
         register("dup@test.example.com", PASSWORD);
 

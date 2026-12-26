@@ -78,7 +78,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> unexpected(Exception e) {
         if (e instanceof ErrorResponse er) {   // Spring's own 404, 405, 415, missing parameter, etc.
             int status = er.getStatusCode().value();
-            String detail = er.getBody().getDetail();
+            String detail = er.getBody() != null ? er.getBody().getDetail() : null;
             return build(status, "HTTP_" + status, detail != null ? detail : "Request failed", null);
         }
         log.error("Unexpected error", e);
