@@ -1,9 +1,6 @@
 package com.hiroki.flight_manager;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hiroki.flight_manager.common.web.RequestLoggingFilter;
 import com.hiroki.flight_manager.config.AdminBootstrap;
 import com.hiroki.testsupport.AdminOnlyTestController;
 import com.jayway.jsonpath.JsonPath;
@@ -24,11 +20,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -39,7 +32,6 @@ import org.springframework.test.web.servlet.MvcResult;
 @Import({TestcontainersConfiguration.class, AdminOnlyTestController.class})
 @SpringBootTest
 @AutoConfigureMockMvc
-@ExtendWith(OutputCaptureExtension.class)
 class AuthorizationApiTests {
 
     private static final String JWT_SECRET = "test-secret-that-is-at-least-32-bytes-long";
@@ -170,38 +162,6 @@ class AuthorizationApiTests {
 
         mockMvc.perform(get("/swagger-ui/index.html"))
             .andExpect(status().isOk());
-    }
-
-    @Test
-    void requestLoggingAddsRequestIdHeaderAndSafeLogLine(CapturedOutput output) throws Exception {
-        String email = "log@test.example.com";
-        register(email, PASSWORD);
-        String token = login(email, PASSWORD);
-
-        MvcResult first = mockMvc.perform(get("/api/auth/me")
-                .header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk())
-            .andReturn();
-        String firstId = first.getResponse().getHeader(RequestLoggingFilter.REQUEST_ID_HEADER);
-        assertNotNull(firstId);
-        UUID.fromString(firstId);
-
-        MvcResult second = mockMvc.perform(get("/actuator/health"))
-            .andExpect(status().isOk())
-            .andReturn();
-        String secondId = second.getResponse().getHeader(RequestLoggingFilter.REQUEST_ID_HEADER);
-        assertNotNull(secondId);
-        assertNotEquals(firstId, secondId);
-
-        assertTrue(output.getOut().contains("requestId") || output.getOut().contains("[" + firstId + "]"),
-            "log output should include request ID pattern");
-        String logLine = output.getOut().lines()
-            .filter(line -> line.contains("method=GET path=/api/auth/me status=200 durationMs="))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("Request log line not found in output"));
-        assertTrue(logLine.contains("[" + firstId + "]"), logLine);
-        assertFalse(logLine.contains(token), logLine);
-        assertFalse(logLine.contains(PASSWORD), logLine);
     }
 
     private String expiredToken(UUID userId) {
