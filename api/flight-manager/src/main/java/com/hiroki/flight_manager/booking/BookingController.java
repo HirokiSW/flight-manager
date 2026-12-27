@@ -56,4 +56,9 @@ public class BookingController {
     public BookingResponse getBooking(@PathVariable UUID id) {
         return bookingService.getBooking(id, currentUser.require());
     }
+
+    @PostMapping("/{id}/cancel")
+    public BookingResponse cancelBooking(@PathVariable UUID id) {
+        return bookingService.cancelBooking(id, currentUser.require());
+    }
 }

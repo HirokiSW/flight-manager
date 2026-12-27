@@ -85,4 +85,10 @@ public class Booking {
     public BigDecimal getRefundAmount() {
         return refundAmount;
     }
+
+    public void cancel(Instant cancelledAt, BigDecimal refundAmount) {
+        this.status = BookingStatus.CANCELLED;
+        this.cancelledAt = cancelledAt;
+        this.refundAmount = refundAmount;
+    }
 }

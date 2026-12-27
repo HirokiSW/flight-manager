@@ -20,15 +20,25 @@ public class BookingAccess {
 
     public Booking findForRead(UUID id, AppUserPrincipal me) {
         Booking booking = bookingRepository.findById(id).orElseThrow(() -> notFound(id));
+        requireAccess(booking, me);
+        return booking;
+    }
+
+    public Booking findForUpdate(UUID id, AppUserPrincipal me) {
+        Booking booking = bookingRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        requireAccess(booking, me);
+        return booking;
+    }
+
+    private void requireAccess(Booking booking, AppUserPrincipal me) {
         if (me.isAdmin()) {
-            return booking;
+            return;
         }
         Passenger passenger = passengerRepository.findById(booking.getPassengerId())
-                .orElseThrow(() -> notFound(id));
+                .orElseThrow(() -> notFound(booking.getId()));
         if (!passenger.getUserId().equals(me.id())) {
-            throw notFound(id);
+            throw notFound(booking.getId());
         }
-        return booking;
     }
 
     private NotFoundException notFound(UUID id) {

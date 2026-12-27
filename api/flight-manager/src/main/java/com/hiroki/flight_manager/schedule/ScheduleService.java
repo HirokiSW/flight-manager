@@ -217,6 +217,13 @@ public class ScheduleService {
     public void deleteSchedule(UUID id) {
         FlightSchedule schedule = flightScheduleRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Schedule not found"));
+        List<UUID> fareIds = scheduleCabinClassRepository.findByFlightScheduleIdIn(List.of(id)).stream()
+                .map(ScheduleCabinClass::getId)
+                .sorted()
+                .toList();
+        for (UUID fareId : fareIds) {
+            scheduleCabinClassRepository.findByIdForUpdate(fareId);
+        }
         if (scheduleCabinClassRepository.countBookingSegmentsForSchedule(id) > 0) {
             throw new ConflictException("SCHEDULE_IN_USE", "Schedule has bookings and cannot be deleted");
         }

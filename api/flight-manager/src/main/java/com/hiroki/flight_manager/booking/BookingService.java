@@ -27,6 +27,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -106,13 +107,13 @@ public class BookingService {
     public BookingResponse createBooking(BookingRequest request, AppUserPrincipal me) {
         Passenger passenger = passengerAccess.findForWrite(request.passengerId(), me);
 
-        Map<UUID, ScheduleCabinClass> faresById = scheduleCabinClassRepository
-                .findAllById(request.legs().stream().distinct().toList()).stream()
-                .collect(Collectors.toMap(ScheduleCabinClass::getId, Function.identity()));
-        for (UUID fareId : request.legs()) {
-            if (!faresById.containsKey(fareId)) {
-                throw new BadRequestException("Schedule cabin class not found: " + fareId);
-            }
+        Map<UUID, ScheduleCabinClass> faresById = new HashMap<>();
+        List<UUID> sortedFareIds = new LinkedHashSet<>(request.legs()).stream().sorted().toList();
+        for (UUID fareId : sortedFareIds) {
+            ScheduleCabinClass fare = scheduleCabinClassRepository.findByIdForUpdate(fareId)
+                    .orElseThrow(() -> new BadRequestException(
+                            "Schedule cabin class not found: " + fareId));
+            faresById.put(fareId, fare);
         }
         List<ScheduleCabinClass> fares = request.legs().stream()
                 .map(faresById::get)
@@ -293,6 +294,70 @@ public class BookingService {
     @Transactional(readOnly = true)
     public BookingResponse getBooking(UUID id, AppUserPrincipal me) {
         Booking booking = bookingAccess.findForRead(id, me);
+        return toResponses(List.of(booking)).get(0);
+    }
+
+    @Transactional
+    public BookingResponse cancelBooking(UUID id, AppUserPrincipal me) {
+        Booking booking = bookingAccess.findForUpdate(id, me);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            throw new ConflictException(
+                    "BOOKING_ALREADY_CANCELLED", "Booking has already been cancelled");
+        }
+
+        Instant now = clock.instant();
+        List<BookingSegment> segments = bookingSegmentRepository
+                .findByBookingIdInOrderByLegOrderAsc(List.of(id));
+        Map<UUID, ScheduleCabinClass> fares = scheduleCabinClassRepository
+                .findAllById(segments.stream()
+                        .map(BookingSegment::getScheduleCabinClassId)
+                        .collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(ScheduleCabinClass::getId, Function.identity()));
+        Map<UUID, FlightSchedule> schedules = flightScheduleRepository
+                .findAllById(fares.values().stream()
+                        .map(ScheduleCabinClass::getFlightScheduleId)
+                        .collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(FlightSchedule::getId, Function.identity()));
+        Instant earliestDeparture = segments.stream()
+                .map(segment -> fares.get(segment.getScheduleCabinClassId()))
+                .map(fare -> schedules.get(fare.getFlightScheduleId()))
+                .map(FlightSchedule::getDepartureAt)
+                .min(Comparator.naturalOrder())
+                .orElseThrow(() -> new IllegalStateException("Booking has no segments"));
+
+        if (Duration.between(now, earliestDeparture).compareTo(Duration.ofHours(24)) < 0) {
+            throw new ConflictException(
+                    "CANCELLATION_WINDOW_CLOSED",
+                    "Bookings cannot be cancelled less than 24 hours before departure");
+        }
+
+        BigDecimal total = ZERO_AMOUNT;
+        for (BookingSegment segment : segments) {
+            total = total.add(segment.getSegmentCost());
+        }
+        for (BookingAdditionalItem addOn : bookingAdditionalItemRepository
+                .findByBookingIdIn(List.of(id))) {
+            total = total.add(addOn.getUnitPriceAtBooking()
+                    .multiply(BigDecimal.valueOf(addOn.getQuantity())));
+        }
+
+        boolean graceEligible = Duration.between(booking.getBookedAt(), earliestDeparture)
+                        .compareTo(Duration.ofDays(7)) >= 0
+                && Duration.between(booking.getBookedAt(), now)
+                        .compareTo(Duration.ofHours(24)) <= 0;
+        BigDecimal refundAmount;
+        if (graceEligible) {
+            refundAmount = total.setScale(2, RoundingMode.UNNECESSARY);
+        } else {
+            refundAmount = total.multiply(new BigDecimal("0.50"))
+                    .setScale(0, RoundingMode.CEILING)
+                    .setScale(2, RoundingMode.UNNECESSARY);
+        }
+
+        booking.cancel(now, refundAmount);
+        bookingRepository.saveAndFlush(booking);
         return toResponses(List.of(booking)).get(0);
     }
 
