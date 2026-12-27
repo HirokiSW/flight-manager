@@ -56,7 +56,8 @@ public class SecurityConfig {
                     "/api/cities",
                     "/api/flights",
                     "/api/cabin-classes",
-                    "/api/additional-items"
+                    "/api/additional-items",
+                    "/api/schedules/search"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

@@ -17,4 +17,15 @@ public interface ScheduleCabinClassRepository extends JpaRepository<ScheduleCabi
             WHERE scc.flight_schedule_id = :scheduleId
             """, nativeQuery = true)
     long countBookingSegmentsForSchedule(@Param("scheduleId") UUID scheduleId);
+
+    @Query(value = """
+            SELECT bs.schedule_cabin_class_id, count(*)
+            FROM booking_segment bs
+            JOIN booking b ON b.id = bs.booking_id
+            WHERE b.status = 'CONFIRMED'
+              AND bs.schedule_cabin_class_id IN (:fareIds)
+            GROUP BY bs.schedule_cabin_class_id
+            """, nativeQuery = true)
+    List<Object[]> countConfirmedBookingsByScheduleCabinClassIds(
+            @Param("fareIds") Collection<UUID> fareIds);
 }
