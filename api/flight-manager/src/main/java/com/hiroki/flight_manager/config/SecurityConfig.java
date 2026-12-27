@@ -52,6 +52,12 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/error"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/cities",
+                    "/api/flights",
+                    "/api/cabin-classes",
+                    "/api/additional-items"
+                ).permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
