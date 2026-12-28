@@ -3,10 +3,12 @@ package com.hiroki.flight_manager;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -15,11 +17,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AdminBootstrapTests.ClockConfiguration.class})
 @SpringBootTest(properties = {
         "app.jwt.secret=test-secret-that-is-at-least-32-bytes-long",
         "app.admin.email=Bootstrap.Admin@Example.org ",
@@ -28,6 +33,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class AdminBootstrapTests {
 
     private static final String NORMALIZED_EMAIL = "bootstrap.admin@example.org";
+    private static final Instant BASE = Instant.parse("2027-01-10T00:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private AdminBootstrap adminBootstrap;
@@ -40,6 +47,7 @@ class AdminBootstrapTests {
 
     @BeforeEach
     void resetUser() {
+        CLOCK.setInstant(BASE);
         jdbc.update("DELETE FROM app_user WHERE email = ?", NORMALIZED_EMAIL);
         adminBootstrap.run(null);
     }
@@ -59,7 +67,7 @@ class AdminBootstrapTests {
         assertNotEquals("initial-admin-pass", hash);
         assertTrue(hash.startsWith("$2"));
         assertTrue(passwordEncoder.matches("initial-admin-pass", hash));
-        assertNotNull(row.get("created_at"));
+        assertEquals(Timestamp.from(BASE), row.get("created_at"));
     }
 
     @Test
@@ -89,7 +97,7 @@ class AdminBootstrapTests {
         jdbc.update("""
                 INSERT INTO app_user (id, email, password_hash, account_role, created_at)
                 VALUES (?, ?, ?, 'CUSTOMER', ?)
-                """, id, NORMALIZED_EMAIL, customerHash, java.sql.Timestamp.from(Instant.now()));
+                """, id, NORMALIZED_EMAIL, customerHash, Timestamp.from(BASE));
 
         adminBootstrap.run(null);
         adminBootstrap.run(null);
@@ -99,5 +107,15 @@ class AdminBootstrapTests {
         assertEquals(id, row.get("id"));
         assertEquals(customerHash, row.get("password_hash"));
         assertEquals("ADMIN", row.get("account_role"));
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 }

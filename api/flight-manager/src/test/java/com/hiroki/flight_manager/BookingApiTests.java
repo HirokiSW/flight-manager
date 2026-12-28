@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -20,7 +21,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -60,8 +60,8 @@ class BookingApiTests {
     private static final String REFERENCE_CODE_PATTERN = "[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}";
     private static final ZoneId MANILA_ZONE = ZoneId.of("Asia/Manila");
 
-    private static final MutableClock CLOCK = new MutableClock(
-            Instant.now().truncatedTo(ChronoUnit.SECONDS));
+    private static final Instant BASE = Instant.parse("2027-01-10T00:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -74,7 +74,7 @@ class BookingApiTests {
 
     @BeforeEach
     void setUp() {
-        CLOCK.setInstant(Instant.now().truncatedTo(ChronoUnit.SECONDS));
+        CLOCK.setInstant(BASE);
         adminBootstrap.run(null);
     }
 
@@ -505,9 +505,9 @@ class BookingApiTests {
 
         jdbc.update("""
                 UPDATE booking
-                SET status = 'CANCELLED', cancelled_at = now(), refund_amount = 0.00
+                SET status = 'CANCELLED', cancelled_at = ?, refund_amount = 0.00
                 WHERE id = ?
-                """, UUID.fromString(economyBookingId));
+                """, Timestamp.from(CLOCK.instant()), UUID.fromString(economyBookingId));
         String rebooked = createBooking(customerToken, passengerId, List.of(economyFareId), null);
         assertEquals(0, new BigDecimal("2088.00").compareTo(
                 new BigDecimal(JsonPath.read(rebooked, "$.totalCost").toString())));
@@ -943,31 +943,4 @@ class BookingApiTests {
         }
     }
 
-    static final class MutableClock extends Clock {
-
-        private volatile Instant instant;
-
-        MutableClock(Instant instant) {
-            this.instant = instant;
-        }
-
-        void setInstant(Instant instant) {
-            this.instant = instant;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return instant;
-        }
-    }
 }

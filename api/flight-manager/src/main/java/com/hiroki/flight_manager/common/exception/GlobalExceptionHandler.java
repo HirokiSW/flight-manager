@@ -1,6 +1,7 @@
 package com.hiroki.flight_manager.common.exception;
 
 import com.hiroki.flight_manager.common.dto.ApiError;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
@@ -20,6 +21,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final Clock clock;
+
+    public GlobalExceptionHandler(Clock clock) {
+        this.clock = clock;
+    }
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException e) {
@@ -86,6 +93,6 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ApiError> build(int status, String code, String msg, List<String> details) {
-        return ResponseEntity.status(status).body(new ApiError(Instant.now(), status, code, msg, details));
+        return ResponseEntity.status(status).body(new ApiError(Instant.now(clock), status, code, msg, details));
     }
 }

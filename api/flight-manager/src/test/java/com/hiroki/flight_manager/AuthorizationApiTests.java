@@ -9,11 +9,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.hiroki.testsupport.AdminOnlyTestController;
 import com.jayway.jsonpath.JsonPath;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -22,14 +24,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@Import({TestcontainersConfiguration.class, AdminOnlyTestController.class})
+@Import({TestcontainersConfiguration.class, AdminOnlyTestController.class,
+        AuthorizationApiTests.ClockConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 class AuthorizationApiTests {
@@ -38,6 +44,8 @@ class AuthorizationApiTests {
     private static final String ADMIN_EMAIL = "admin@test.example.com";
     private static final String ADMIN_PASSWORD = "admin-password";
     private static final String PASSWORD = "password123";
+    private static final Instant BASE = Instant.parse("2027-01-10T00:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -50,6 +58,7 @@ class AuthorizationApiTests {
 
     @BeforeEach
     void ensureAdmin() {
+        CLOCK.setInstant(BASE);
         adminBootstrap.run(null);
     }
 
@@ -79,7 +88,8 @@ class AuthorizationApiTests {
 
         mockMvc.perform(get("/api/auth/me"))
             .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.status").value(401));
+            .andExpect(jsonPath("$.status").value(401))
+            .andExpect(jsonPath("$.timestamp").value(BASE.toString()));
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer not-a-valid-token"))
             .andExpect(status().isUnauthorized());
@@ -165,7 +175,7 @@ class AuthorizationApiTests {
     }
 
     private String expiredToken(UUID userId) {
-        Instant past = Instant.now().minusSeconds(3600);
+        Instant past = BASE.minusSeconds(3600);
         return Jwts.builder()
             .subject(userId.toString())
             .claim("role", "CUSTOMER")
@@ -173,6 +183,16 @@ class AuthorizationApiTests {
             .expiration(Date.from(past.plusSeconds(60)))
             .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
             .compact();
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 
     private String register(String email, String password) throws Exception {

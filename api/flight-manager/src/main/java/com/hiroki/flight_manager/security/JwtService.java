@@ -50,7 +50,12 @@ public class JwtService {
 
     // Throws JwtException if the token is invalid, tampered with, or expired.
     public Claims parse(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        return Jwts.parser()
+            .clock(() -> Date.from(clock.instant()))
+            .verifyWith(key)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
     }
 
     public record IssuedToken(String token, Instant expiresAt) {}

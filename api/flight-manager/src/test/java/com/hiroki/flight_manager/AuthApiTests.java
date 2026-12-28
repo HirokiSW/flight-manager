@@ -9,22 +9,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
-import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AuthApiTests.ClockConfiguration.class})
 @SpringBootTest(properties = {
         "app.jwt.secret=test-secret-that-is-at-least-32-bytes-long",
         "app.jwt.expiration-minutes=120",
@@ -35,12 +40,19 @@ import org.springframework.test.web.servlet.MvcResult;
 class AuthApiTests {
 
     private static final String PASSWORD = "password123";
+    private static final Instant BASE = Instant.parse("2027-01-10T00:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void setUp() {
+        CLOCK.setInstant(BASE);
+    }
 
     @AfterEach
     void cleanup() {
@@ -136,7 +148,6 @@ class AuthApiTests {
         String registerBody = register("login@test.example.com", PASSWORD);
         String userId = JsonPath.read(registerBody, "$.id");
 
-        Instant before = Instant.now();
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -155,8 +166,7 @@ class AuthApiTests {
         assertEquals(3, token.split("\\.").length);
 
         Instant expiresAt = Instant.parse(JsonPath.read(body, "$.expiresAt"));
-        long minutes = Duration.between(before, expiresAt).toMinutes();
-        assertTrue(minutes >= 119 && minutes <= 121, "expiresAt should be ~120 minutes ahead, was " + minutes);
+        assertEquals(BASE.plusSeconds(120 * 60), expiresAt);
     }
 
     @Test
@@ -229,5 +239,15 @@ class AuthApiTests {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 }

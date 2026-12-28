@@ -8,13 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -55,8 +53,8 @@ class BookingConcurrencyApiTests {
     private static final UUID TERMINAL_FEES = UUID.fromString("d0000000-0000-0000-0000-000000000002");
     private static final UUID INSURANCE = UUID.fromString("d0000000-0000-0000-0000-000000000003");
 
-    private static final MutableClock CLOCK = new MutableClock(
-            Instant.now().truncatedTo(ChronoUnit.SECONDS));
+    private static final Instant BASE = Instant.parse("2027-01-10T00:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -69,7 +67,7 @@ class BookingConcurrencyApiTests {
 
     @BeforeEach
     void setUp() {
-        CLOCK.setInstant(Instant.now().truncatedTo(ChronoUnit.SECONDS));
+        CLOCK.setInstant(BASE);
         adminBootstrap.run(null);
     }
 
@@ -398,31 +396,4 @@ class BookingConcurrencyApiTests {
         }
     }
 
-    static final class MutableClock extends Clock {
-
-        private volatile Instant instant;
-
-        MutableClock(Instant instant) {
-            this.instant = instant;
-        }
-
-        void setInstant(Instant instant) {
-            this.instant = instant;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return instant;
-        }
-    }
 }

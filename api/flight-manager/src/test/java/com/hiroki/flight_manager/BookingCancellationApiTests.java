@@ -7,14 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -91,7 +90,8 @@ class BookingCancellationApiTests {
     void cancelWithinGracePeriodRefundsFullTotalIncludingAddOnsAndReleasesSeats()
             throws Exception {
         String adminToken = loginAdmin();
-        String customerToken = loginCustomer("grace@test.example.com");
+        String customerEmail = "grace@test.example.com";
+        String customerToken = loginCustomer(customerEmail);
         String passengerId = createPassenger(customerToken, "Jane", "Doe");
         Instant departure = CLOCK.instant().plus(Duration.ofDays(30));
         String schedule = createSchedule(adminToken, FLIGHT_801.toString(), departure,
@@ -106,6 +106,8 @@ class BookingCancellationApiTests {
 
         Instant cancelAt = CLOCK.instant().plus(Duration.ofHours(24));
         CLOCK.setInstant(cancelAt);
+        // Tokens expire after 120 minutes; re-authenticate at the advanced clock.
+        customerToken = login(customerEmail, PASSWORD);
 
         mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
                         .header("Authorization", "Bearer " + customerToken))
@@ -139,7 +141,8 @@ class BookingCancellationApiTests {
     @Test
     void gracePeriodAndRoundingBoundaries() throws Exception {
         String adminToken = loginAdmin();
-        String customerToken = loginCustomer("boundaries@test.example.com");
+        String customerEmail = "boundaries@test.example.com";
+        String customerToken = loginCustomer(customerEmail);
         String passengerId = createPassenger(customerToken, "Jane", "Doe");
         String crewId = createCrew(adminToken, "Peter", "Reyes");
 
@@ -152,6 +155,8 @@ class BookingCancellationApiTests {
         String bookingA = JsonPath.read(
                 createBooking(customerToken, passengerId, List.of(fareA), null), "$.id");
         CLOCK.setInstant(t0.plus(Duration.ofHours(24)));
+        customerToken = login(customerEmail, PASSWORD);
+        adminToken = loginAdmin();
         mockMvc.perform(post("/api/bookings/" + bookingA + "/cancel")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
@@ -181,6 +186,8 @@ class BookingCancellationApiTests {
         String bookingC = JsonPath.read(
                 createBooking(customerToken, passengerId, List.of(fareC), null), "$.id");
         CLOCK.setInstant(nowC.plus(Duration.ofHours(24)).plusSeconds(1));
+        customerToken = login(customerEmail, PASSWORD);
+        adminToken = loginAdmin();
         mockMvc.perform(post("/api/bookings/" + bookingC + "/cancel")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
@@ -207,7 +214,8 @@ class BookingCancellationApiTests {
     void cancellationWindowUsesEarliestDepartureAndInclusive24HourBoundary()
             throws Exception {
         String adminToken = loginAdmin();
-        String customerToken = loginCustomer("window@test.example.com");
+        String customerEmail = "window@test.example.com";
+        String customerToken = loginCustomer(customerEmail);
         String passengerId = createPassenger(customerToken, "Jane", "Doe");
         String crewId = createCrew(adminToken, "Peter", "Reyes");
 
@@ -227,6 +235,8 @@ class BookingCancellationApiTests {
                 createBooking(customerToken, passengerId, List.of(fare1, fare2), null), "$.id");
 
         CLOCK.setInstant(departure1.minus(Duration.ofHours(24)).plusSeconds(1));
+        adminToken = loginAdmin();
+        customerToken = login(customerEmail, PASSWORD);
         mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isConflict())
@@ -458,31 +468,4 @@ class BookingCancellationApiTests {
         }
     }
 
-    static final class MutableClock extends Clock {
-
-        private volatile Instant instant;
-
-        MutableClock(Instant instant) {
-            this.instant = instant;
-        }
-
-        void setInstant(Instant instant) {
-            this.instant = instant;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return instant;
-        }
-    }
 }

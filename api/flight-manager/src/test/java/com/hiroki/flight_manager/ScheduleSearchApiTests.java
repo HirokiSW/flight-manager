@@ -9,15 +9,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -25,13 +26,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ScheduleSearchApiTests.ClockConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 class ScheduleSearchApiTests {
@@ -46,9 +50,9 @@ class ScheduleSearchApiTests {
     private static final UUID ECONOMY = UUID.fromString("c0000000-0000-0000-0000-000000000001");
     private static final UUID BUSINESS = UUID.fromString("c0000000-0000-0000-0000-000000000002");
 
-    private static final Instant BASE = Instant.now()
-            .truncatedTo(ChronoUnit.SECONDS)
-            .plus(30, ChronoUnit.DAYS);
+    private static final Instant NOW = Instant.parse("2027-02-10T00:00:00Z");
+    private static final Instant BASE = NOW.plus(Duration.ofDays(30));
+    private static final MutableClock CLOCK = new MutableClock(NOW);
 
     @Autowired
     private MockMvc mockMvc;
@@ -61,6 +65,7 @@ class ScheduleSearchApiTests {
 
     @BeforeEach
     void ensureAdmin() {
+        CLOCK.setInstant(NOW);
         adminBootstrap.run(null);
     }
 
@@ -152,7 +157,7 @@ class ScheduleSearchApiTests {
     void dateFilterUsesOriginTimezoneMidnightToMidnight() throws Exception {
         String adminToken = loginAdmin();
         ZoneId manila = ZoneId.of("Asia/Manila");
-        LocalDate targetDate = LocalDate.now(manila).plusDays(30);
+        LocalDate targetDate = LocalDate.ofInstant(BASE, manila);
         Instant start = targetDate.atStartOfDay(manila).toInstant();
         Instant lastSecond = targetDate.atTime(23, 59, 59).atZone(manila).toInstant();
         Instant nextMidnight = targetDate.plusDays(1).atStartOfDay(manila).toInstant();
@@ -195,7 +200,7 @@ class ScheduleSearchApiTests {
         String crewId = createCrew(adminToken, "Peter", "Reyes");
 
         UUID pastScheduleId = UUID.randomUUID();
-        Instant pastDeparture = Instant.now().minus(Duration.ofHours(2));
+        Instant pastDeparture = NOW.minus(Duration.ofHours(2));
         jdbc.update("""
                 INSERT INTO flight_schedule (id, flight_id, departure_at, arrival_at)
                 VALUES (?, ?, ?, ?)
@@ -237,8 +242,8 @@ class ScheduleSearchApiTests {
         UUID bookingId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO app_user (id, email, password_hash, account_role, created_at)
-                VALUES (?, ?, ?, ?, now())
-                """, userId, "search-fixture@test.example.com", "hash", "CUSTOMER");
+                VALUES (?, ?, ?, ?, ?)
+                """, userId, "search-fixture@test.example.com", "hash", "CUSTOMER", Timestamp.from(NOW));
         jdbc.update("""
                 INSERT INTO passenger (id, user_id, first_name, last_name, birth_date, gender)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -247,7 +252,7 @@ class ScheduleSearchApiTests {
                 INSERT INTO booking
                     (id, passenger_id, booking_reference, booked_at, status, refund_amount)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """, bookingId, passengerId, "FM-2026-SRCH1", Timestamp.from(Instant.now()),
+                """, bookingId, passengerId, "FM-2026-SRCH1", Timestamp.from(NOW),
                 "CONFIRMED", BigDecimal.ZERO);
         jdbc.update("""
                 INSERT INTO booking_segment
@@ -263,9 +268,9 @@ class ScheduleSearchApiTests {
 
         jdbc.update("""
                 UPDATE booking
-                SET status = 'CANCELLED', cancelled_at = now(), refund_amount = 1044.00
+                SET status = 'CANCELLED', cancelled_at = ?, refund_amount = 1044.00
                 WHERE id = ?
-                """, bookingId);
+                """, Timestamp.from(NOW), bookingId);
 
         mockMvc.perform(get("/api/schedules/search").param("originCityId", MANILA.toString()))
                 .andExpect(status().isOk())
@@ -424,5 +429,15 @@ class ScheduleSearchApiTests {
                 .getResponse()
                 .getContentAsString();
         return JsonPath.read(body, "$.token");
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 }

@@ -10,22 +10,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, PassengerApiTests.ClockConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 class PassengerApiTests {
@@ -33,6 +38,9 @@ class PassengerApiTests {
     private static final String PASSWORD = "password123";
     private static final String ADMIN_EMAIL = "admin@test.example.com";
     private static final String ADMIN_PASSWORD = "admin-password";
+    // 2027-01-11 00:00 in Asia/Manila (still 2027-01-10 in UTC).
+    private static final Instant BASE = Instant.parse("2027-01-10T16:00:00Z");
+    private static final MutableClock CLOCK = new MutableClock(BASE);
 
     @Autowired
     private MockMvc mockMvc;
@@ -45,6 +53,7 @@ class PassengerApiTests {
 
     @BeforeEach
     void ensureAdmin() {
+        CLOCK.setInstant(BASE);
         adminBootstrap.run(null);
     }
 
@@ -150,7 +159,8 @@ class PassengerApiTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("VALIDATION_FAILED"));
 
-        LocalDate tomorrowInManila = LocalDate.now(ZoneId.of("Asia/Manila")).plusDays(1);
+        LocalDate todayInManila = LocalDate.of(2027, 1, 11);
+        LocalDate tomorrowInManila = todayInManila.plusDays(1);
         mockMvc.perform(post("/api/passengers")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -160,7 +170,6 @@ class PassengerApiTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
 
-        LocalDate todayInManila = LocalDate.now(ZoneId.of("Asia/Manila"));
         mockMvc.perform(post("/api/passengers")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -355,5 +364,15 @@ class PassengerApiTests {
                 .getResponse()
                 .getContentAsString();
         return JsonPath.read(body, "$.token");
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 }

@@ -10,16 +10,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hiroki.flight_manager.config.AdminBootstrap;
+import com.hiroki.flight_manager.testsupport.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -33,14 +34,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ScheduleApiTests.ClockConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 class ScheduleApiTests {
@@ -56,9 +61,9 @@ class ScheduleApiTests {
     private static final UUID ECONOMY = UUID.fromString("c0000000-0000-0000-0000-000000000001");
     private static final UUID BUSINESS = UUID.fromString("c0000000-0000-0000-0000-000000000002");
 
-    private static final Instant BASE = Instant.now()
-            .truncatedTo(ChronoUnit.SECONDS)
-            .plus(30, ChronoUnit.DAYS);
+    private static final Instant NOW = Instant.parse("2027-02-10T00:00:00Z");
+    private static final Instant BASE = NOW.plus(Duration.ofDays(30));
+    private static final MutableClock CLOCK = new MutableClock(NOW);
 
     @Autowired
     private MockMvc mockMvc;
@@ -71,6 +76,7 @@ class ScheduleApiTests {
 
     @BeforeEach
     void ensureAdmin() {
+        CLOCK.setInstant(NOW);
         adminBootstrap.run(null);
     }
 
@@ -167,12 +173,12 @@ class ScheduleApiTests {
         String validCrew = crew(crewId, "PILOT");
 
         expectBadRequest(postSchedule(adminToken, scheduleBody(
-                        FLIGHT_800.toString(), Instant.now().minusSeconds(60),
-                        Instant.now().plusSeconds(3600), validFares, validCrew)))
+                        FLIGHT_800.toString(), NOW.minusSeconds(60),
+                        NOW.plusSeconds(3600), validFares, validCrew)))
                 .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
 
         expectBadRequest(postSchedule(adminToken, scheduleBody(
-                        FLIGHT_800.toString(), Instant.now().truncatedTo(ChronoUnit.SECONDS),
+                        FLIGHT_800.toString(), NOW,
                         BASE.plusSeconds(3600), validFares, validCrew)))
                 .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
 
@@ -490,8 +496,8 @@ class ScheduleApiTests {
         UUID bookingId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO app_user (id, email, password_hash, account_role, created_at)
-                VALUES (?, ?, ?, ?, now())
-                """, userId, "fixture@test.example.com", "hash", "CUSTOMER");
+                VALUES (?, ?, ?, ?, ?)
+                """, userId, "fixture@test.example.com", "hash", "CUSTOMER", Timestamp.from(NOW));
         jdbc.update("""
                 INSERT INTO passenger (id, user_id, first_name, last_name, birth_date, gender)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -500,7 +506,7 @@ class ScheduleApiTests {
                 INSERT INTO booking
                     (id, passenger_id, booking_reference, booked_at, status, refund_amount)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """, bookingId, passengerId, "FM-2026-FIXT1", Timestamp.from(Instant.now()),
+                """, bookingId, passengerId, "FM-2026-FIXT1", Timestamp.from(NOW),
                 "CONFIRMED", BigDecimal.ZERO);
         jdbc.update("""
                 INSERT INTO booking_segment
@@ -515,9 +521,9 @@ class ScheduleApiTests {
 
         jdbc.update("""
                 UPDATE booking
-                SET status = 'CANCELLED', cancelled_at = now(), refund_amount = 1044.00
+                SET status = 'CANCELLED', cancelled_at = ?, refund_amount = 1044.00
                 WHERE id = ?
-                """, bookingId);
+                """, Timestamp.from(NOW), bookingId);
 
         expectConflict(mockMvc.perform(delete("/api/schedules/" + scheduleId)
                         .header("Authorization", "Bearer " + adminToken)))
@@ -686,6 +692,66 @@ class ScheduleApiTests {
                 + crewA + "'"));
     }
 
+    @Test
+    void twoConcurrentOverlappingScheduleCreatesWithSameCrewOnlyOneSucceeds() throws Exception {
+        String adminToken = loginAdmin();
+        String crewId = createCrew(adminToken, "Peter", "Reyes");
+        String firstBody = scheduleBody(FLIGHT_800.toString(), BASE,
+                BASE.plus(Duration.ofHours(3)),
+                fare(ECONOMY.toString(), "2088.00", 180), crew(crewId, "PILOT"));
+        String secondBody = scheduleBody(FLIGHT_801.toString(), BASE.plus(Duration.ofHours(1)),
+                BASE.plus(Duration.ofHours(4)),
+                fare(ECONOMY.toString(), "2088.00", 180), crew(crewId, "PILOT"));
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        Callable<MvcResult> createFirst = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/schedules")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(firstBody))
+                    .andReturn();
+        };
+        Callable<MvcResult> createSecond = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/schedules")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(secondBody))
+                    .andReturn();
+        };
+
+        List<MvcResult> results;
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<MvcResult>> futures = executor.invokeAll(List.of(createFirst, createSecond));
+            results = futures.stream().map(future -> {
+                try {
+                    return future.get();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).toList();
+        } finally {
+            executor.shutdownNow();
+        }
+
+        List<Integer> statuses = results.stream()
+                .map(result -> result.getResponse().getStatus())
+                .toList();
+        assertEquals(1, statuses.stream().filter(status -> status == 201).count());
+        assertEquals(1, statuses.stream().filter(status -> status == 409).count());
+        MvcResult rejected = results.stream()
+                .filter(result -> result.getResponse().getStatus() == 409)
+                .findFirst()
+                .orElseThrow();
+        assertEquals("CREW_SCHEDULE_OVERLAP",
+                JsonPath.read(rejected.getResponse().getContentAsString(), "$.error"));
+        assertEquals(1, count("SELECT count(*) FROM flight_schedule"));
+        assertEquals(1, count("SELECT count(*) FROM schedule_cabin_class"));
+        assertEquals(1, count("SELECT count(*) FROM crew_assignment"));
+    }
+
     private ResultActions postSchedule(String token, String body) throws Exception {
         return mockMvc.perform(post("/api/schedules")
                 .header("Authorization", "Bearer " + token)
@@ -798,5 +864,15 @@ class ScheduleApiTests {
                 .getResponse()
                 .getContentAsString();
         return JsonPath.read(body, "$.token");
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock testClock() {
+            return CLOCK;
+        }
     }
 }
