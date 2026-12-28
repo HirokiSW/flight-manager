@@ -59,6 +59,8 @@ The API runs on Render from the Docker image built by `api/flight-manager/Docker
 The database is PostgreSQL on Neon. Flyway applies migrations automatically on startup;
 never edit an applied migration, add a new one instead.
 
+Live instance: https://flight-manager-api.onrender.com
+
 ### 1. Neon (PostgreSQL)
 
 1. Create a dedicated Neon project/database for `flight-manager` (region Singapore).
