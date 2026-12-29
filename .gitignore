@@ -1,6 +1,7 @@
 # local planning docs (never committed)
 docs/
 /PROGRESS.md
+/FRONTEND_PROGRESS.md
 
 # secrets and environment
 .env
