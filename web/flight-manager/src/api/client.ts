@@ -2,6 +2,7 @@ import { getToken } from '../auth/token';
 import type { ApiError } from './types';
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
+const SLOW_REQUEST_DELAY_MS = 3000;
 
 export class ApiRequestError extends Error {
   status: number;
@@ -24,6 +25,54 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
+type SlowRequestListener = (isSlow: boolean) => void;
+const slowRequestListeners = new Set<SlowRequestListener>();
+let pendingRequestCount = 0;
+let slowRequestTimer: number | null = null;
+let slowRequestActive = false;
+
+function notifySlowRequestListeners(): void {
+  for (const listener of slowRequestListeners) {
+    listener(slowRequestActive);
+  }
+}
+
+export function subscribeToSlowRequests(listener: SlowRequestListener): () => void {
+  slowRequestListeners.add(listener);
+  return () => {
+    slowRequestListeners.delete(listener);
+  };
+}
+
+export function isSlowRequestActive(): boolean {
+  return slowRequestActive;
+}
+
+function startRequest(): void {
+  pendingRequestCount += 1;
+  if (pendingRequestCount === 1 && !slowRequestActive) {
+    slowRequestTimer = window.setTimeout(() => {
+      slowRequestTimer = null;
+      slowRequestActive = true;
+      notifySlowRequestListeners();
+    }, SLOW_REQUEST_DELAY_MS);
+  }
+}
+
+function finishRequest(): void {
+  pendingRequestCount -= 1;
+  if (pendingRequestCount === 0) {
+    if (slowRequestTimer !== null) {
+      window.clearTimeout(slowRequestTimer);
+      slowRequestTimer = null;
+    }
+    if (slowRequestActive) {
+      slowRequestActive = false;
+      notifySlowRequestListeners();
+    }
+  }
+}
+
 interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -43,35 +92,40 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  startRequest();
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  if (!response.ok) {
-    let errorBody: ApiError | null = null;
-    try {
-      errorBody = (await response.json()) as ApiError;
-    } catch {
-      // The response body is not JSON, so keep the fallback values below.
+    if (response.status === 204) {
+      return undefined as T;
     }
 
-    if (response.status === 401 && token) {
-      unauthorizedHandler?.();
+    if (!response.ok) {
+      let errorBody: ApiError | null = null;
+      try {
+        errorBody = (await response.json()) as ApiError;
+      } catch {
+        // The response body is not JSON, so keep the fallback values below.
+      }
+
+      if (response.status === 401 && token) {
+        unauthorizedHandler?.();
+      }
+
+      throw new ApiRequestError(
+        response.status,
+        errorBody?.error ?? `HTTP_${response.status}`,
+        errorBody?.message ?? 'Request failed',
+        errorBody?.details ?? null,
+      );
     }
 
-    throw new ApiRequestError(
-      response.status,
-      errorBody?.error ?? `HTTP_${response.status}`,
-      errorBody?.message ?? 'Request failed',
-      errorBody?.details ?? null,
-    );
+    return (await response.json()) as T;
+  } finally {
+    finishRequest();
   }
-
-  return (await response.json()) as T;
 }

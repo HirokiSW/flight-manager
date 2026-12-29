@@ -3,6 +3,8 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiRequestError } from '../api/client';
 import type { LoginRequest } from '../api/types';
+import ErrorMessage from '../components/ErrorMessage';
+import Field from '../components/Field';
 import { useAuth } from './useAuth';
 
 interface LoginLocationState {
@@ -45,7 +47,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-page">
+    <section className="auth-page">
       <h1>Sign in</h1>
 
       {state?.expired && (
@@ -60,48 +62,25 @@ export default function LoginPage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className="form-field">
-          <label htmlFor="login-email">Email</label>
+        <Field id="login-email" label="Email" error={errors.email?.message}>
           <input
             id="login-email"
             type="email"
             autoComplete="email"
             {...register('email', { required: 'Email is required' })}
           />
-          {errors.email && (
-            <p className="error-message" role="alert">
-              {errors.email.message}
-            </p>
-          )}
-        </div>
+        </Field>
 
-        <div className="form-field">
-          <label htmlFor="login-password">Password</label>
+        <Field id="login-password" label="Password" error={errors.password?.message}>
           <input
             id="login-password"
             type="password"
             autoComplete="current-password"
             {...register('password', { required: 'Password is required' })}
           />
-          {errors.password && (
-            <p className="error-message" role="alert">
-              {errors.password.message}
-            </p>
-          )}
-        </div>
+        </Field>
 
-        {serverError && (
-          <div className="error-message" role="alert">
-            <p>{serverError}</p>
-            {serverDetails.length > 0 && (
-              <ul>
-                {serverDetails.map((detail) => (
-                  <li key={detail}>{detail}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <ErrorMessage message={serverError} details={serverDetails} />
 
         <button className="button" type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Signing in...' : 'Sign in'}
@@ -111,6 +90,6 @@ export default function LoginPage() {
       <p className="auth-links">
         <Link to="/register">Create an account</Link>
       </p>
-    </main>
+    </section>
   );
 }

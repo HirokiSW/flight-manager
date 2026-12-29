@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import { registerAccount } from '../api/auth';
 import { ApiRequestError } from '../api/client';
 import type { RegisterRequest } from '../api/types';
+import ErrorMessage from '../components/ErrorMessage';
+import Field from '../components/Field';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -41,12 +43,11 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="auth-page">
+    <section className="auth-page">
       <h1>Create an account</h1>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className="form-field">
-          <label htmlFor="register-email">Email</label>
+        <Field id="register-email" label="Email" error={errors.email?.message}>
           <input
             id="register-email"
             type="email"
@@ -59,15 +60,14 @@ export default function RegisterPage() {
               },
             })}
           />
-          {errors.email && (
-            <p className="error-message" role="alert">
-              {errors.email.message}
-            </p>
-          )}
-        </div>
+        </Field>
 
-        <div className="form-field">
-          <label htmlFor="register-password">Password</label>
+        <Field
+          id="register-password"
+          label="Password"
+          hint="8 to 72 characters."
+          error={errors.password?.message}
+        >
           <input
             id="register-password"
             type="password"
@@ -78,26 +78,9 @@ export default function RegisterPage() {
               maxLength: { value: 72, message: 'Password must be at most 72 characters' },
             })}
           />
-          <p>8 to 72 characters.</p>
-          {errors.password && (
-            <p className="error-message" role="alert">
-              {errors.password.message}
-            </p>
-          )}
-        </div>
+        </Field>
 
-        {serverError && (
-          <div className="error-message" role="alert">
-            <p>{serverError}</p>
-            {serverDetails.length > 0 && (
-              <ul>
-                {serverDetails.map((detail) => (
-                  <li key={detail}>{detail}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <ErrorMessage message={serverError} details={serverDetails} />
 
         <button className="button" type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Creating account...' : 'Create account'}
@@ -107,6 +90,6 @@ export default function RegisterPage() {
       <p className="auth-links">
         <Link to="/login">Already have an account? Sign in</Link>
       </p>
-    </main>
+    </section>
   );
 }
