@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { getAdditionalItemsPage, getCitiesPage, getFlightsPage } from '../api/reference';
+import {
+  getAdditionalItemsPage,
+  getCabinClassesPage,
+  getCitiesPage,
+  getFlightsPage,
+} from '../api/reference';
 import type { City, Flight, Page } from '../api/types';
 
 export async function fetchAllPages<T>(getPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
@@ -33,6 +38,13 @@ export function useAdditionalItems(enabled = true) {
     queryKey: ['reference', 'additional-items'],
     queryFn: () => fetchAllPages(getAdditionalItemsPage),
     enabled,
+  });
+}
+
+export function useCabinClasses() {
+  return useQuery({
+    queryKey: ['reference', 'cabin-classes'],
+    queryFn: () => fetchAllPages(getCabinClassesPage),
   });
 }
 

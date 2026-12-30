@@ -5,6 +5,9 @@ import RegisterPage from './auth/RegisterPage';
 import Layout from './components/Layout';
 import NotFoundPage from './components/NotFoundPage';
 import CrewPage from './features/admin/crew/CrewPage';
+import ScheduleCreatePage from './features/admin/schedules/ScheduleCreatePage';
+import ScheduleDetailPage from './features/admin/schedules/ScheduleDetailPage';
+import SchedulesPage from './features/admin/schedules/SchedulesPage';
 import BookingDetailPage from './features/bookings/BookingDetailPage';
 import BookingsPage from './features/bookings/BookingsPage';
 import CheckoutPage from './features/checkout/CheckoutPage';
@@ -40,15 +43,9 @@ export default function AppRoutes() {
 
         <Route element={<RequireAuth role="ADMIN" />}>
           <Route path="/admin/crew" element={<CrewPage />} />
-          <Route path="/admin/schedules" element={<PlaceholderPage title="Schedules" />} />
-          <Route
-            path="/admin/schedules/new"
-            element={<PlaceholderPage title="New schedule" />}
-          />
-          <Route
-            path="/admin/schedules/:id"
-            element={<PlaceholderPage title="Schedule details" />}
-          />
+          <Route path="/admin/schedules" element={<SchedulesPage />} />
+          <Route path="/admin/schedules/new" element={<ScheduleCreatePage />} />
+          <Route path="/admin/schedules/:id" element={<ScheduleDetailPage />} />
           <Route path="/admin/bookings" element={<BookingsPage admin={true} />} />
           <Route
             path="/admin/bookings/:id"

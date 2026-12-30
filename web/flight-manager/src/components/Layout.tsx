@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import SlowRequestNotice from './SlowRequestNotice';
 
@@ -13,10 +13,6 @@ export default function Layout() {
     <div className="app-shell">
       <header className="site-header">
         <div className="header-inner">
-          <Link className="brand" to="/">
-            Flight Manager
-          </Link>
-
           <nav className="main-nav" aria-label="Main navigation">
             <NavLink className={navClassName} to="/" end>
               Search
