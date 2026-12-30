@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { getCitiesPage, getFlightsPage } from '../api/reference';
+import { getAdditionalItemsPage, getCitiesPage, getFlightsPage } from '../api/reference';
 import type { City, Flight, Page } from '../api/types';
 
-async function fetchAllPages<T>(getPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
+export async function fetchAllPages<T>(getPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
   const firstPage = await getPage(0);
   const items = [...firstPage.content];
 
@@ -25,6 +25,14 @@ export function useFlights() {
   return useQuery({
     queryKey: ['reference', 'flights'],
     queryFn: () => fetchAllPages(getFlightsPage),
+  });
+}
+
+export function useAdditionalItems(enabled = true) {
+  return useQuery({
+    queryKey: ['reference', 'additional-items'],
+    queryFn: () => fetchAllPages(getAdditionalItemsPage),
+    enabled,
   });
 }
 

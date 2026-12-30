@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { City, Flight, Page } from './types';
+import type { AdditionalItem, City, Flight, Page } from './types';
 
 const PAGE_SIZE = 100;
 
@@ -9,4 +9,10 @@ export function getCitiesPage(page: number): Promise<Page<City>> {
 
 export function getFlightsPage(page: number): Promise<Page<Flight>> {
   return request<Page<Flight>>(`/api/flights?page=${page}&size=${PAGE_SIZE}`, { auth: false });
+}
+
+export function getAdditionalItemsPage(page: number): Promise<Page<AdditionalItem>> {
+  return request<Page<AdditionalItem>>(`/api/additional-items?page=${page}&size=${PAGE_SIZE}`, {
+    auth: false,
+  });
 }
