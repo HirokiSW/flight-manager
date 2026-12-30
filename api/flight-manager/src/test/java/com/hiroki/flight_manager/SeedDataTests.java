@@ -2,7 +2,6 @@ package com.hiroki.flight_manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -65,9 +64,9 @@ class SeedDataTests {
                 "SELECT description, unit_price, is_active FROM additional_item ORDER BY description");
 
         assertEquals(3, items.size());
-        assertItem(items.get(0), "Additional baggage allowance (5 kg)", "237.00");
-        assertItem(items.get(1), "Terminal Fees", "273.00");
-        assertItem(items.get(2), "Travel Insurance", "208.00");
+        assertItem(items.get(0), "Additional baggage allowance (5 kg)", "237.00", true);
+        assertItem(items.get(1), "Terminal Fees", "273.00", false);
+        assertItem(items.get(2), "Travel Insurance", "208.00", true);
     }
 
     @Test
@@ -76,10 +75,11 @@ class SeedDataTests {
         assertEquals(0, count("app_user"));
     }
 
-    private static void assertItem(Map<String, Object> row, String description, String price) {
+    private static void assertItem(
+            Map<String, Object> row, String description, String price, boolean active) {
         assertEquals(description, row.get("description"));
         assertEquals(0, new BigDecimal(price).compareTo((BigDecimal) row.get("unit_price")));
-        assertTrue((Boolean) row.get("is_active"));
+        assertEquals(active, row.get("is_active"));
     }
 
     private int count(String table) {

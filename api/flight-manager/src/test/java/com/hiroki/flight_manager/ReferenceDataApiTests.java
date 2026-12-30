@@ -82,14 +82,12 @@ class ReferenceDataApiTests {
 
         mockMvc.perform(get("/api/additional-items"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content", hasSize(3)))
-                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].description").value("Additional baggage allowance (5 kg)"))
                 .andExpect(jsonPath("$.content[0].unitPrice").value(237.00))
                 .andExpect(jsonPath("$.content[0].isActive").doesNotExist())
-                .andExpect(jsonPath("$.content[1].description").value("Terminal Fees"))
-                .andExpect(jsonPath("$.content[1].unitPrice").value(273.00))
-                .andExpect(jsonPath("$.content[2].description").value("Travel Insurance"))
-                .andExpect(jsonPath("$.content[2].unitPrice").value(208.00));
+                .andExpect(jsonPath("$.content[1].description").value("Travel Insurance"))
+                .andExpect(jsonPath("$.content[1].unitPrice").value(208.00));
     }
 }
