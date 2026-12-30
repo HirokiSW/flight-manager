@@ -4,6 +4,7 @@ import LoginPage from './auth/LoginPage';
 import RegisterPage from './auth/RegisterPage';
 import Layout from './components/Layout';
 import NotFoundPage from './components/NotFoundPage';
+import PassengersPage from './features/passengers/PassengersPage';
 import SearchPage from './features/search/SearchPage';
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -28,7 +29,7 @@ export default function AppRoutes() {
 
         <Route element={<RequireAuth role="CUSTOMER" />}>
           <Route path="/checkout" element={<PlaceholderPage title="Checkout" />} />
-          <Route path="/passengers" element={<PlaceholderPage title="Passengers" />} />
+          <Route path="/passengers" element={<PassengersPage />} />
           <Route path="/bookings" element={<PlaceholderPage title="Bookings" />} />
           <Route path="/bookings/:id" element={<PlaceholderPage title="Booking details" />} />
         </Route>

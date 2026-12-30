@@ -435,6 +435,31 @@ th {
   border-radius: var(--radius);
 }
 
+.passengers-page h1,
+.passengers-page h2 {
+  margin-top: 0;
+  color: var(--color-primary);
+}
+
+.passengers-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.passenger-form-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-4);
+}
+
+.form-actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 @media (max-width: 900px) {
   .search-layout {
     grid-template-columns: 1fr;
@@ -470,7 +495,8 @@ th {
     padding: var(--space-4);
   }
 
-  .search-form-fields {
+  .search-form-fields,
+  .passenger-form-fields {
     grid-template-columns: 1fr;
   }
 
