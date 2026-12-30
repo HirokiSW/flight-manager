@@ -18,6 +18,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.message;
+  }
+  return 'Something went wrong. Please try again.';
+}
+
 type UnauthorizedHandler = () => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 

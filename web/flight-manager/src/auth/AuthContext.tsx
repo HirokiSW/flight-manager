@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getMe, loginRequest } from '../api/auth';
 import { ApiRequestError, setUnauthorizedHandler } from '../api/client';
 import type { LoginRequest, MeResponse } from '../api/types';
+import { clearTrip } from '../features/search/searchTrip';
 import { clearToken, getToken, setToken } from './token';
 import { AuthContext } from './useAuth';
 
@@ -76,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function signOut(): void {
     clearToken();
+    clearTrip();
     queryClient.clear();
     setUser(null);
     navigate('/login', { replace: true });

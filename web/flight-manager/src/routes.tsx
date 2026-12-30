@@ -4,6 +4,7 @@ import LoginPage from './auth/LoginPage';
 import RegisterPage from './auth/RegisterPage';
 import Layout from './components/Layout';
 import NotFoundPage from './components/NotFoundPage';
+import SearchPage from './features/search/SearchPage';
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -18,7 +19,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<PlaceholderPage title="Search" />} />
+        <Route path="/" element={<SearchPage />} />
 
         <Route element={<RequireSignedOut />}>
           <Route path="/login" element={<LoginPage />} />
