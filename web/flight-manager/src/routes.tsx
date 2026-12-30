@@ -4,6 +4,7 @@ import LoginPage from './auth/LoginPage';
 import RegisterPage from './auth/RegisterPage';
 import Layout from './components/Layout';
 import NotFoundPage from './components/NotFoundPage';
+import CrewPage from './features/admin/crew/CrewPage';
 import BookingDetailPage from './features/bookings/BookingDetailPage';
 import BookingsPage from './features/bookings/BookingsPage';
 import CheckoutPage from './features/checkout/CheckoutPage';
@@ -38,7 +39,7 @@ export default function AppRoutes() {
         </Route>
 
         <Route element={<RequireAuth role="ADMIN" />}>
-          <Route path="/admin/crew" element={<PlaceholderPage title="Crew" />} />
+          <Route path="/admin/crew" element={<CrewPage />} />
           <Route path="/admin/schedules" element={<PlaceholderPage title="Schedules" />} />
           <Route
             path="/admin/schedules/new"
