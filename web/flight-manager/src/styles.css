@@ -768,6 +768,46 @@ th {
   border-top: 1px solid var(--color-border);
 }
 
+.reports-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.reports-page h1,
+.reports-page h2 {
+  margin-top: 0;
+  color: var(--color-primary);
+}
+
+.reports-page h1 {
+  margin-bottom: 0;
+}
+
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--space-4);
+}
+
+.report-filters .form-field {
+  margin-bottom: 0;
+}
+
+.report-form-error {
+  margin-top: var(--space-4);
+}
+
+.report-filter-actions {
+  margin-top: var(--space-4);
+}
+
+.report-bucket-raw {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
 @media (max-width: 900px) {
   .search-layout,
   .checkout-layout {
@@ -809,6 +849,7 @@ th {
   .crew-form-fields,
   .booking-filters,
   .booking-summary,
+  .report-filters,
   .schedule-form-fields,
   .schedule-time-fields,
   .schedule-summary,

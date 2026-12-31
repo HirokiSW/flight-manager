@@ -7,21 +7,13 @@ import NotFoundPage from './components/NotFoundPage';
 import CrewPage from './features/admin/crew/CrewPage';
 import ScheduleCreatePage from './features/admin/schedules/ScheduleCreatePage';
 import ScheduleDetailPage from './features/admin/schedules/ScheduleDetailPage';
+import ReportsPage from './features/admin/reports/ReportsPage';
 import SchedulesPage from './features/admin/schedules/SchedulesPage';
 import BookingDetailPage from './features/bookings/BookingDetailPage';
 import BookingsPage from './features/bookings/BookingsPage';
 import CheckoutPage from './features/checkout/CheckoutPage';
 import PassengersPage from './features/passengers/PassengersPage';
 import SearchPage from './features/search/SearchPage';
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <section className="placeholder">
-      <h1>{title}</h1>
-      <p>Placeholder page.</p>
-    </section>
-  );
-}
 
 export default function AppRoutes() {
   return (
@@ -51,7 +43,7 @@ export default function AppRoutes() {
             path="/admin/bookings/:id"
             element={<BookingDetailPage admin={true} />}
           />
-          <Route path="/admin/reports" element={<PlaceholderPage title="Reports" />} />
+          <Route path="/admin/reports" element={<ReportsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

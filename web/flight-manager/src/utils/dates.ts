@@ -111,6 +111,27 @@ export function addMinutesToInstant(instant: string, minutes: number): string | 
   return arrival.toISOString();
 }
 
+export function getDateInTimeZone(timezone: string): string {
+  const parts = getZonedParts(Date.now(), timezone);
+  const month = String(parts.month).padStart(2, '0');
+  const day = String(parts.day).padStart(2, '0');
+  return `${parts.year}-${month}-${day}`;
+}
+
+export function formatDateOnly(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    return date;
+  }
+  const utcDate = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat('en-PH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
+
 export function formatDuration(minutes: number): string {
   if (minutes <= 0) {
     return '0m';
