@@ -1,9 +1,10 @@
 # flight-manager
 
+Live app: https://flight-manager-web.onrender.com
 Live API: https://flight-manager-api.onrender.com
 API docs: https://flight-manager-api.onrender.com/swagger-ui/index.html
 
-A flight booking and operations API built with Java 17, Spring Boot 4.2.1, PostgreSQL and Flyway. It handles accounts, passenger profiles, crew, flight schedules, bookings, cancellations and admin reports. A React and Vite client scaffold sits in `web/` and is not used yet.
+A flight booking and operations API built with Java 17, Spring Boot 4.2.1, PostgreSQL and Flyway, paired with a React, Vite and TypeScript web app. It handles accounts, passenger profiles, crew, flight schedules, bookings, cancellations and admin reports.
 
 ## Features
 
@@ -21,7 +22,7 @@ Cancellation is allowed until 24 hours before the earliest departure. A booking 
 
 Admin reports cover sales by day, week, month or year with gross, refunds, cancellations, fees and net totals. A second report lists crew assignments in a date range.
 
-The API returns JSON errors with HTTP status codes 400, 401, 403, 404 and 409. Paged lists use `page` and `size`, with a maximum page size of 100. Seeded data includes Manila and Singapore, flights MA 800 and MA 801, ECONOMY and BUSINESS cabin classes, and three add-ons.
+The API returns JSON errors with HTTP status codes 400, 401, 403, 404 and 409. Paged lists use `page` and `size`, with a maximum page size of 100. Seeded data includes Manila and Singapore, flights MA 800 and MA 801, ECONOMY and BUSINESS cabin classes, and add-ons.
 
 ## Endpoints
 
@@ -64,7 +65,7 @@ Protected endpoints expect `Authorization: Bearer <token>`. Interactive document
 ```
 flight-manager/
   api/flight-manager/   # Spring Boot API
-  web/                  # React, Vite and TypeScript scaffold
+  web/flight-manager/   # React, Vite and TypeScript web app
   scripts/              # End-to-end smoke test
   docs/                 # Local planning notes, ignored by Git
 ```
@@ -104,17 +105,19 @@ cd api/flight-manager
 
 Flyway migrations live in `api/flight-manager/src/main/resources/db/migration/`.
 
-The web scaffold runs with:
+The web app requires Node.js 22.22.0 or newer (CI uses Node 26). Run it from `web/flight-manager/`:
 
 ```bash
-cd web
-npm install
+cd web/flight-manager
+npm ci
 npm run dev
 ```
 
+Copy `.env.example` to `.env` to change `VITE_API_BASE_URL` (defaults to `http://localhost:8080`). Only `VITE_` values are included in the built app, and they are public. Other scripts are `npm run lint`, `npm run typecheck` and `npm run build`.
+
 ## CI
 
-`.github/workflows/ci.yml` runs `./mvnw -B verify` in `api/flight-manager/` on pushes and pull requests to `main`.
+`.github/workflows/ci.yml` runs the API tests with `./mvnw -B verify` in `api/flight-manager/`, and `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build` in `web/flight-manager/`, on pushes and pull requests to `main`.
 
 ## Deployment
 
@@ -156,6 +159,20 @@ Environment variables are entered in Render and never committed:
 | `CORS_ORIGINS` | Allowed web origins, comma-separated |
 
 Render supplies `PORT`, and the app reads it through `server.port=${PORT:8080}`. The admin bootstrap runs on each restart without overwriting an existing password.
+
+### Render Static Site (web app)
+
+The web app runs on Render as a Static Site at https://flight-manager-web.onrender.com:
+
+| Setting | Value |
+|---|---|
+| Name | `flight-manager-web` |
+| Root Directory | `web/flight-manager` |
+| Branch | `main` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+
+Set the `VITE_API_BASE_URL` environment variable to `https://flight-manager-api.onrender.com`, then add a Redirects/Rewrites rule on the site with Source Path `/*`, Destination Path `/index.html` and Action `Rewrite`, so client-side routes work on refresh and deep links. The API's `CORS_ORIGINS` must include the static site origin `https://flight-manager-web.onrender.com` (comma-separated with `http://localhost:5173` for local development); preview origins have to be added separately.
 
 ### Smoke test
 
