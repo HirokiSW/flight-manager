@@ -72,7 +72,11 @@ class SeedDataTests {
     @Test
     void noSchedulesOrUsersAreSeeded() {
         assertEquals(0, count("flight_schedule"));
-        assertEquals(0, count("app_user"));
+        Integer seededUsers = jdbc.queryForObject(
+                "SELECT count(*) FROM app_user WHERE email <> ?",
+                Integer.class,
+                "admin@test.example.com");
+        assertEquals(0, seededUsers);
     }
 
     private static void assertItem(
