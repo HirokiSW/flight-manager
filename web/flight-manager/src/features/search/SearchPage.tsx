@@ -154,11 +154,7 @@ export default function SearchPage() {
                 </select>
               </Field>
 
-              <Field
-                id="search-date"
-                label="Departure date (optional)"
-                hint="Date in the origin city's time zone."
-              >
+              <Field id="search-date" label="Departure date (optional)">
                 <input
                   id="search-date"
                   type="date"

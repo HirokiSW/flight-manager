@@ -166,7 +166,6 @@ export default function PassengerForm({
         <Field
           id="passenger-middle-initial"
           label="Middle initial (optional)"
-          hint="At most 10 characters."
           error={errors.middleInitial?.message}
         >
           <input
